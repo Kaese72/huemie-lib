@@ -9,18 +9,21 @@ type JSONLogger struct {
 }
 
 func (log JSONLogger) Log(msg string, priority int, datas ...map[string]interface{}) {
-	label, ok := map[int]string{
-		7: "DEBUG",
-		6: "INFO",
-		4: "WARNING",
-		// Default: 3: "ERROR",
+	// "level" with these values is what Loki's level detection
+	// (detected_level) recognises in a JSON log line.
+	level, ok := map[int]string{
+		7: "debug",
+		6: "info",
+		4: "warn",
+		3: "error",
+		1: "fatal",
 	}[priority]
 	if !ok {
-		label = "ERROR"
+		level = "error"
 	}
 	providedDatas := mergeMaps(datas...)
 	totalDatas := mergeMaps(providedDatas, collectData(), map[string]interface{}{
-		"label":    label,
+		"level":    level,
 		"priority": priority,
 		"message":  msg,
 	})

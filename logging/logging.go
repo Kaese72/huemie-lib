@@ -3,6 +3,7 @@ package logging
 import (
 	"fmt"
 	"runtime"
+	"strings"
 
 	"github.com/Kaese72/huemie-lib/liberrors"
 	"github.com/pkg/errors"
@@ -77,10 +78,36 @@ func mergeMaps(datas ...map[string]interface{}) map[string]interface{} {
 	return merged
 }
 
+// collectData returns the file and line of the code that logged: the first
+// frame outside any package named "logging". That skips this package (and
+// MultiLogger) as well as the thin internal/logging wrappers the services put
+// in front of it, however many frames deep they are.
 func collectData() map[string]interface{} {
-	_, file, no, _ := runtime.Caller(3)
+	pcs := make([]uintptr, 32)
+	n := runtime.Callers(2, pcs) // skip runtime.Callers and collectData
+	frames := runtime.CallersFrames(pcs[:n])
+	var file string
+	var line int
+	for {
+		frame, more := frames.Next()
+		file, line = frame.File, frame.Line
+		if !inLoggingPackage(frame.Function) || !more {
+			break
+		}
+	}
 	return map[string]interface{}{
 		"FILE": file,
-		"LINE": no,
+		"LINE": line,
 	}
+}
+
+// inLoggingPackage reports whether function (as runtime.Frame.Function
+// names it, e.g. "github.com/x/y/internal/logging.(*T).Error.func1") belongs
+// to a package whose last path element is "logging".
+func inLoggingPackage(function string) bool {
+	if i := strings.LastIndex(function, "/"); i >= 0 {
+		function = function[i+1:]
+	}
+	pkg, _, _ := strings.Cut(function, ".")
+	return pkg == "logging"
 }
