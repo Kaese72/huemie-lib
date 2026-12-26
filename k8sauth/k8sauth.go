@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/Kaese72/huemie-lib/liberrors"
+	"github.com/Kaese72/huemie-lib/logging"
 	authenticationv1 "k8s.io/api/authentication/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -75,7 +76,10 @@ func CurrentNamespace() (string, error) {
 // can't claim to be in a different namespace. Every other request --
 // missing/malformed/expired token, right name wrong namespace, or any
 // unlisted ServiceAccount -- gets the same 401, so a caller can't
-// distinguish "wrong identity" from "wrong namespace" from "bad token".
+// distinguish "wrong identity" from "wrong namespace" from "bad token". The
+// reason is logged instead, in particular when the TokenReview call itself
+// failed (apiserver or its proxy unreachable, or missing RBAC), which says
+// nothing about the caller.
 //
 // namespace is the caller's responsibility to resolve, not this function's:
 // in production it should be this process's own namespace (CurrentNamespace),
@@ -99,7 +103,17 @@ func RequireServiceAccount(clientset kubernetes.Interface, allowedNames []string
 			review, err := clientset.AuthenticationV1().TokenReviews().Create(r.Context(), &authenticationv1.TokenReview{
 				Spec: authenticationv1.TokenReviewSpec{Token: token, Audiences: []string{audience}},
 			}, metav1.CreateOptions{})
-			if err != nil || !review.Status.Authenticated || review.Status.Error != "" || !allowed[review.Status.User.Username] {
+			if err != nil {
+				logging.Error("could not verify a service account token: TokenReview failed: " + err.Error())
+				liberrors.NewApiError(liberrors.Unauthorized, fmt.Errorf("not an authorized service account")).WriteHTTP(w)
+				return
+			}
+			if !review.Status.Authenticated || review.Status.Error != "" || !allowed[review.Status.User.Username] {
+				logging.Warn("refused a service account token", map[string]interface{}{
+					"authenticated": review.Status.Authenticated,
+					"username":      review.Status.User.Username,
+					"reviewError":   review.Status.Error,
+				})
 				liberrors.NewApiError(liberrors.Unauthorized, fmt.Errorf("not an authorized service account")).WriteHTTP(w)
 				return
 			}
