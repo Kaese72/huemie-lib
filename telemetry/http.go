@@ -17,7 +17,7 @@ import (
 // no route.
 //
 // Spans are named "<METHOD> <route template>", e.g.
-// "GET /device-store/v0/devices/{storeDeviceIdentifier}", and carry
+// "GET /service/device-store/v0/devices/{storeDeviceIdentifier}", and carry
 // http.route.
 func Router(router *mux.Router) http.Handler {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

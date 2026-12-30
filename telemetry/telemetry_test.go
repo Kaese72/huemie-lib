@@ -14,10 +14,10 @@ import (
 
 func TestStripPatterns(t *testing.T) {
 	cases := map[string]string{
-		"/device-store/v0/devices":                                "/device-store/v0/devices",
-		"/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}": "/device-store/v0/devices/{storeDeviceIdentifier}",
+		"/service/device-store/v0/devices":                                "/service/device-store/v0/devices",
+		"/service/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}": "/service/device-store/v0/devices/{storeDeviceIdentifier}",
 		"/a/{id:[0-9]{2,3}}/b/{name}":                             "/a/{id}/b/{name}",
-		"/x/{a:[0-9]+}/capabilities/{capabilityID}":               "/x/{a}/capabilities/{capabilityID}",
+		"/x/{a:[0-9]+}/capabilities/{capabilityId}":               "/x/{a}/capabilities/{capabilityId}",
 	}
 	for in, want := range cases {
 		if got := stripPatterns(in); got != want {
